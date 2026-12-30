@@ -36,13 +36,25 @@ const fail = (message: string) => new AppError(AppErrorCode.INVALID_REQUEST, { m
 export const documentUrl = (teamUrl: string, id: string) =>
   `${NEXT_PUBLIC_WEBAPP_URL().replace(/\/$/, '')}/t/${teamUrl}/documents/${id}`;
 
-export const getDocument = async ({ connection }: ConnectorContext, id: string) =>
-  getEnvelopeById({
-    id: { type: 'envelopeId', id },
-    type: EnvelopeType.DOCUMENT,
-    userId: connection.userId,
-    teamId: connection.teamId,
-  });
+/**
+ * People can open their own documents from any of their teams. An app was approved for one team only.
+ */
+export const getTeamEnvelope = async (
+  { connection: { userId, teamId } }: ConnectorContext,
+  id: string,
+  type: EnvelopeType,
+) => {
+  const envelope = await getEnvelopeById({ id: { type: 'envelopeId', id }, type, userId, teamId });
+
+  if (envelope.teamId !== teamId) {
+    throw new AppError(AppErrorCode.NOT_FOUND, { message: 'Envelope could not be found' });
+  }
+
+  return envelope;
+};
+
+export const getDocument = async (context: ConnectorContext, id: string) =>
+  getTeamEnvelope(context, id, EnvelopeType.DOCUMENT);
 
 type RecipientForDisplay = Pick<
   GetEnvelopeByIdResponse['recipients'][number],

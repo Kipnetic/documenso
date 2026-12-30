@@ -4,11 +4,12 @@ import path from 'node:path';
 
 import { NEXT_PUBLIC_WEBAPP_URL } from '@documenso/lib/constants/app';
 import { prisma } from '@documenso/prisma';
+import { seedTeamMember } from '@documenso/prisma/seed/teams';
 import { seedUser } from '@documenso/prisma/seed/users';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
-import { DocumentStatus, SendStatus } from '@prisma/client';
+import { DocumentStatus, SendStatus, TeamMemberRole } from '@prisma/client';
 
 import { apiSignin } from '../fixtures/authentication';
 
@@ -343,6 +344,59 @@ test('one account cannot reach another account through the connector', async ({ 
 
   expect((await theirs.call('confirm_action', { confirm_token: staged.data.confirm_token })).isError).toBe(true);
   expect((await mine.call('confirm_action', { confirm_token: staged.data.confirm_token })).data.result).toBe('Sent');
+});
+
+test('an app only reaches the team it was approved for, and only for people who manage it', async ({
+  page,
+  request,
+  browser,
+}) => {
+  const owner = await seedUser();
+  const other = await seedUser();
+
+  await apiSignin({ page, email: owner.user.email });
+
+  const { token } = await connect(page, request);
+  const { call } = await openClient(token);
+
+  const draft = await call('create_draft', {
+    title: 'Moved',
+    recipients: [{ name: 'Test Client', email: 'client@example.test' }],
+    pdf_base64: (await readFile(EXAMPLE_PDF)).toString('base64'),
+  });
+
+  const target = { document_id: draft.data.document_id };
+
+  expect((await call('get_document', target)).isError).toBe(false);
+
+  // Still the same person's document, but in another team.
+  await prisma.envelope.update({ where: { id: target.document_id }, data: { teamId: other.team.id } });
+
+  for (const tool of ['get_document', 'get_download_link', 'send_document', 'delete_draft']) {
+    expect((await call(tool, target)).isError).toBe(true);
+  }
+
+  const member = await seedTeamMember({ teamId: owner.team.id, role: TeamMemberRole.MEMBER });
+  const memberPage = await (await browser.newContext()).newPage();
+
+  await apiSignin({ page: memberPage, email: member.email });
+
+  const { client_id: clientId } = await register(request);
+
+  await memberPage.goto(authorizeUrl(clientId, createPkce().challenge));
+  // The page only offers the member's own team, so ask for the other one directly.
+  await memberPage.locator('[name=team]').evaluate((field, id) => {
+    field.outerHTML = `<input type="hidden" name="team" value="${id}" />`;
+  }, owner.team.id);
+  await memberPage.getByRole('button', { name: 'Connect' }).click();
+  await expect(memberPage.getByText('Only someone who manages that team')).toBeVisible();
+
+  // What is left of a manager's connection once they are only a member.
+  await prisma.aiConnection.updateMany({ where: { userId: owner.user.id }, data: { userId: member.id } });
+
+  const denied = await request.post(`${BASE_URL}/mcp`, { headers: { Authorization: `Bearer ${token}` }, data: {} });
+
+  expect(denied.status()).toBe(401);
 });
 
 test('approval cannot be skipped, redirected or forged', async ({ page, request }) => {

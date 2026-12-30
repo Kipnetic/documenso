@@ -17,6 +17,7 @@ import {
 import { createRateLimitMiddleware } from '@documenso/lib/server-only/rate-limit/rate-limit-middleware';
 import { aiConnectorAuthRateLimit } from '@documenso/lib/server-only/rate-limit/rate-limits';
 import { getTeams } from '@documenso/lib/server-only/team/get-teams';
+import { canExecuteTeamAction } from '@documenso/lib/utils/teams';
 import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
@@ -281,10 +282,12 @@ export const aiConnectorAuthRoute = new Hono<HonoEnv>()
       return c.redirect(`${issuer()}/signin?returnTo=${encodeURIComponent(returnTo)}`);
     }
 
-    const teams = await getTeams({ userId: user.id });
+    const teams = (await getTeams({ userId: user.id })).filter((team) =>
+      canExecuteTeamAction('MANAGE_TEAM', team.currentTeamRole),
+    );
 
     if (teams.length === 0) {
-      return renderProblem(c, 'Your account does not belong to a team yet.');
+      return renderProblem(c, 'Only someone who manages a team can connect an AI app to it.');
     }
 
     const destination = describeRedirect(pending.redirectUri) ?? '';
@@ -356,7 +359,7 @@ export const aiConnectorAuthRoute = new Hono<HonoEnv>()
     });
 
     if (!code) {
-      return renderProblem(c, 'You do not belong to that team.');
+      return renderProblem(c, 'Only someone who manages that team can connect an AI app to it.');
     }
 
     return sendBackToApp(c, pending, { code });

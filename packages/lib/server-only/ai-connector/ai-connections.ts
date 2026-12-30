@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 
 import { prisma } from '@documenso/prisma';
 
+import { TEAM_MEMBER_ROLE_PERMISSIONS_MAP } from '../../constants/teams';
 import { nanoid } from '../../universal/id';
 import { buildTeamWhereQuery } from '../../utils/teams';
 import { hashString } from '../auth/hash';
@@ -9,6 +10,13 @@ import { safeEqual } from './signed-value';
 
 const CODE_TTL_MS = 5 * 60_000;
 const LAST_USED_AT_UPDATE_INTERVAL_MS = 60_000;
+
+/** Same rule as API tokens: only people who manage a team may give an app access to it. */
+const findManagedTeam = async (teamId: number, userId: number) =>
+  prisma.team.findFirst({
+    where: buildTeamWhereQuery({ teamId, userId, roles: TEAM_MEMBER_ROLE_PERMISSIONS_MAP['MANAGE_TEAM'] }),
+    select: { id: true },
+  });
 
 type CreateAiConnectionCodeOptions = {
   userId: number;
@@ -23,10 +31,7 @@ type CreateAiConnectionCodeOptions = {
  * Record an approval and return the one time code the app swaps for its access.
  */
 export const createAiConnectionCode = async (options: CreateAiConnectionCodeOptions) => {
-  const team = await prisma.team.findFirst({
-    where: buildTeamWhereQuery({ teamId: options.teamId, userId: options.userId }),
-    select: { id: true },
-  });
+  const team = await findManagedTeam(options.teamId, options.userId);
 
   if (!team) {
     return null;
@@ -115,11 +120,8 @@ const findUsableConnection = async (where: { tokenHash: string } | { id: string 
     return null;
   }
 
-  // Someone removed from the team loses the app's access to it too.
-  const team = await prisma.team.findFirst({
-    where: buildTeamWhereQuery({ teamId: connection.teamId, userId: connection.userId }),
-    select: { id: true },
-  });
+  // Someone who left the team, or no longer manages it, loses the app's access to it too.
+  const team = await findManagedTeam(connection.teamId, connection.userId);
 
   return team ? connection : null;
 };

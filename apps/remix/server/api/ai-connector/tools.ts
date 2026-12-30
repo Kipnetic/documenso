@@ -2,7 +2,6 @@ import { AppError } from '@documenso/lib/errors/app-error';
 import { TicketStore } from '@documenso/lib/server-only/ai-connector/one-time-store';
 import { findDocumentAuditLogs } from '@documenso/lib/server-only/document/find-document-audit-logs';
 import { findEnvelopes } from '@documenso/lib/server-only/envelope/find-envelopes';
-import { getEnvelopeById } from '@documenso/lib/server-only/envelope/get-envelope-by-id';
 import { createDocumentFromTemplate } from '@documenso/lib/server-only/template/create-document-from-template';
 import { mapSecondaryIdToDocumentId } from '@documenso/lib/utils/envelope';
 import { logger } from '@documenso/lib/utils/logger';
@@ -19,6 +18,7 @@ import {
   describeRecipient,
   documentUrl,
   getDocument,
+  getTeamEnvelope,
   type PendingChange,
   prepareChange,
 } from './documents';
@@ -62,7 +62,12 @@ const guard =
     } catch (err) {
       const isExpected = err instanceof AppError || err instanceof z.ZodError;
 
-      log[isExpected ? 'info' : 'error']({ event: 'ai-connector.tool_failed', err });
+      // Expected messages can name recipients, so only their code is kept.
+      if (isExpected) {
+        log.info({ event: 'ai-connector.tool_failed', code: err instanceof AppError ? err.code : err.name });
+      } else {
+        log.error({ event: 'ai-connector.tool_failed', err });
+      }
 
       const message = isExpected
         ? err.message
@@ -292,9 +297,7 @@ export const createAiConnectorServer = (context: ConnectorContext) => {
       });
 
       const templates = await Promise.all(
-        found.data.map(async ({ id }) =>
-          getEnvelopeById({ id: { type: 'envelopeId', id }, type: EnvelopeType.TEMPLATE, userId, teamId }),
-        ),
+        found.data.map(async ({ id }) => getTeamEnvelope(context, id, EnvelopeType.TEMPLATE)),
       );
 
       return {
@@ -351,12 +354,7 @@ export const createAiConnectorServer = (context: ConnectorContext) => {
       annotations: DRAFT,
     },
     guard('create_draft_from_template', context, async (input) => {
-      const template = await getEnvelopeById({
-        id: { type: 'envelopeId', id: input.template_id },
-        type: EnvelopeType.TEMPLATE,
-        userId,
-        teamId,
-      });
+      const template = await getTeamEnvelope(context, input.template_id, EnvelopeType.TEMPLATE);
 
       const missing = template.recipients.filter(
         (recipient) => !input.recipients.some((given) => given.template_recipient_id === recipient.id),
