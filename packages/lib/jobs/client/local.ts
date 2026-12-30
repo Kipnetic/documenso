@@ -15,6 +15,7 @@ import {
 } from './_internal/job';
 import type { Json } from './_internal/json';
 import { BaseJobProvider } from './base';
+import { hasActiveSigningWork, IDLE_AFTER_MS, isIdleSleepEnabled } from './idle-sleep';
 
 /**
  * Build a deterministic BackgroundJob ID for a cron run so that multiple
@@ -43,6 +44,8 @@ export class LocalJobProvider extends BaseJobProvider {
   private _jobDefinitions: Record<string, JobDefinition> = {};
   private _cronJobs: CronJobEntry[] = [];
   private _cronPoller: NodeJS.Timeout | null = null;
+  private _isPaused = false;
+  private _lastActivityAt = Date.now();
 
   private constructor() {
     super();
@@ -105,13 +108,64 @@ export class LocalJobProvider extends BaseJobProvider {
       const jitter = Math.floor(Math.random() * CRON_POLL_JITTER_MS);
 
       this._cronPoller = setTimeout(() => {
-        void this.processCronTick().finally(tick);
+        void this.processCronTick()
+          .then(async () => this.pauseIfIdle())
+          .finally(() => {
+            if (!this._isPaused) {
+              tick();
+            }
+          });
       }, CRON_POLL_INTERVAL_MS + jitter);
     };
 
     tick();
 
     console.log(`[JOBS]: Started cron poller for ${this._cronJobs.length} job(s)`);
+  }
+
+  /**
+   * Record that somebody is using the instance, resuming the poller if it had
+   * been paused.
+   */
+  public override notifyActivity() {
+    this._lastActivityAt = Date.now();
+
+    if (this._isPaused) {
+      this._isPaused = false;
+      this._cronPoller = null;
+      this.startCron();
+    }
+  }
+
+  /**
+   * Stop polling and release the database connections when nothing is waiting on
+   * this instance, so that the host is able to put it to sleep.
+   */
+  private async pauseIfIdle() {
+    if (!isIdleSleepEnabled()) {
+      return;
+    }
+
+    // Always run the query, even when recently active, since it doubles as the
+    // traffic that keeps the instance awake. Assume there is work if it fails.
+    const hasActiveWork = await hasActiveSigningWork().catch((error: unknown) => {
+      console.error('[JOBS]: Idle check failed, staying awake', error);
+
+      return true;
+    });
+
+    // Evaluated after the query so that a request received meanwhile counts.
+    if (hasActiveWork || Date.now() - this._lastActivityAt < IDLE_AFTER_MS) {
+      return;
+    }
+
+    this._isPaused = true;
+
+    console.log('[JOBS]: No active documents, pausing until the next request');
+
+    await prisma.$disconnect().catch((error: unknown) => {
+      console.error('[JOBS]: Failed to release database connections', error);
+    });
   }
 
   private async processCronTick() {

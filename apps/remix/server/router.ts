@@ -62,6 +62,24 @@ const trpcRateLimitMiddleware = createRateLimitMiddleware(apiTrpcRateLimit);
 const fileRateLimitMiddleware = createRateLimitMiddleware(fileUploadRateLimit);
 
 /**
+ * Track real usage so the instance knows when it is idle. Background jobs call
+ * back into this server and health checks are automated, so neither counts.
+ */
+app.use(async (c, next) => {
+  const isAutomated = /\/api\/(jobs|health)(\/|$)/.test(c.req.path);
+
+  if (isAutomated) {
+    return next();
+  }
+
+  jobsClient.notifyActivity();
+
+  await next();
+
+  jobsClient.notifyActivity();
+});
+
+/**
  * Attach session and context to requests.
  */
 app.use(contextStorage());

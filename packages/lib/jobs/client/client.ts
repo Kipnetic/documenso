@@ -39,4 +39,11 @@ export class JobClient<T extends ReadonlyArray<JobDefinition> = []> {
   public startCron() {
     this._provider.startCron();
   }
+
+  /**
+   * Record that a request was received, see `NEXT_PRIVATE_IDLE_SLEEP`.
+   */
+  public notifyActivity() {
+    this._provider.notifyActivity();
+  }
 }

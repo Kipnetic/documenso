@@ -26,4 +26,13 @@ export abstract class BaseJobProvider {
   public startCron(): void {
     // No-op by default — providers override if needed.
   }
+
+  /**
+   * Record that a request was received.
+   *
+   * No-op for providers which do not pause while idle.
+   */
+  public notifyActivity(): void {
+    // No-op by default — providers override if needed.
+  }
 }
