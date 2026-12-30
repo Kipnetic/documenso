@@ -7,3 +7,17 @@ node "$MONOREPO_ROOT/scripts/copy-wellknown.cjs"
 git add "$MONOREPO_ROOT/apps/remix/public/"
 
 npx lint-staged
+
+# Kipnetic: block the commit when a staged change holds a key or password. This
+# fork is public and GitHub Actions is off, so no CI job would catch it later:
+# a missing gitleaks stops the commit instead of skipping the scan. `--staged`
+# is what makes it read the commit; without it gitleaks reads unstaged changes.
+# Husky switches this hook on during `npm install`, so a new clone or worktree
+# commits unscanned until that has run.
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "Commit stopped: gitleaks is needed for the secret scan (brew install gitleaks)." >&2
+  exit 1
+fi
+# Coloured git output would hide every finding, so turn it off for this call.
+GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=color.diff GIT_CONFIG_VALUE_0=false \
+  gitleaks git --pre-commit --staged --redact --verbose --no-banner --config "$MONOREPO_ROOT/.gitleaks.toml" "$MONOREPO_ROOT"
