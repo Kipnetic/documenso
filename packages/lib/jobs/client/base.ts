@@ -35,4 +35,13 @@ export abstract class BaseJobProvider {
   public notifyActivity(): void {
     // No-op by default — providers override if needed.
   }
+
+  /**
+   * Record that an automated request, such as a health check, was received.
+   *
+   * No-op for providers which do not pause while idle.
+   */
+  public notifyAutomatedRequest(): void {
+    // No-op by default — providers override if needed.
+  }
 }

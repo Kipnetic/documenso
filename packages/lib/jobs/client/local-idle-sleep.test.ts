@@ -201,6 +201,42 @@ describe('LocalJobProvider idle sleep', () => {
     expect(db.envelopeFindFirst.mock.calls.length).toBeGreaterThan(queriesWhenPaused);
   });
 
+  it('keeps a single poller when a request arrives while pausing', async () => {
+    const provider = await startProvider();
+
+    db.disconnect.mockImplementation(async () => {
+      provider.notifyActivity();
+
+      return Promise.resolve();
+    });
+
+    await vi.advanceTimersByTimeAsync(7 * MINUTE_MS);
+
+    expect(db.disconnect).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(1);
+  });
+
+  it('releases the connections again after a health check wakes it', async () => {
+    const provider = await startProvider();
+    await vi.advanceTimersByTimeAsync(7 * MINUTE_MS);
+
+    provider.notifyAutomatedRequest();
+    await vi.advanceTimersByTimeAsync(7 * MINUTE_MS);
+
+    expect(db.disconnect).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not count automated requests as use', async () => {
+    const provider = await startProvider();
+
+    for (let minute = 0; minute < 7; minute += 1) {
+      provider.notifyAutomatedRequest();
+      await vi.advanceTimersByTimeAsync(MINUTE_MS);
+    }
+
+    expect(db.disconnect).toHaveBeenCalled();
+  });
+
   it('counts a request received during the check', async () => {
     const provider = await startProvider();
 

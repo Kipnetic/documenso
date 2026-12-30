@@ -28,6 +28,7 @@ import { DocumentSigningPageViewV2 } from '~/components/general/document-signing
 import { DocumentSigningProvider } from '~/components/general/document-signing/document-signing-provider';
 import { DocumentSigningSenderDisabledPage } from '~/components/general/document-signing/document-signing-sender-disabled-page';
 import { EnvelopeSigningProvider } from '~/components/general/document-signing/envelope-signing-provider';
+import { PublicLegalLinks } from '~/components/general/public-legal-links';
 import { RecipientBranding } from '~/components/general/recipient-branding';
 import { useCspNonce } from '~/utils/nonce';
 import { superLoaderJson, useSuperLoaderData } from '~/utils/super-json-loader';
@@ -277,6 +278,8 @@ const DirectSigningPageV1 = ({ data }: { data: Awaited<ReturnType<typeof handleV
             directTemplateToken={template.directLink.token}
             template={template}
           />
+
+          <PublicLegalLinks className="mt-8 pb-8" />
         </div>
       </DocumentSigningAuthProvider>
     </DocumentSigningProvider>

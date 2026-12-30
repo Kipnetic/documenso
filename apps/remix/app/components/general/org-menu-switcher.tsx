@@ -30,6 +30,7 @@ import { Trans } from '@lingui/react/macro';
 import { Building2Icon, ChevronsUpDown, Plus, Settings2Icon, SettingsIcon, UsersIcon } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router';
+import { SOURCE_CODE_URL } from '~/components/general/public-legal-links';
 
 import { useOptionalCurrentTeam } from '~/providers/team';
 
@@ -337,6 +338,12 @@ export const OrgMenuSwitcher = () => {
                   </Link>
                 </DropdownMenuItem>
               )}
+
+              <DropdownMenuItem className="px-4 py-2 text-muted-foreground" asChild>
+                <Link to={SOURCE_CODE_URL} target="_blank" rel="noopener noreferrer">
+                  <Trans>Source Code</Trans>
+                </Link>
+              </DropdownMenuItem>
 
               <DropdownMenuItem
                 className="hover:!text-muted-foreground px-4 py-2 text-muted-foreground"

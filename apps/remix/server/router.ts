@@ -63,12 +63,14 @@ const fileRateLimitMiddleware = createRateLimitMiddleware(fileUploadRateLimit);
 
 /**
  * Track real usage so the instance knows when it is idle. Background jobs call
- * back into this server and health checks are automated, so neither counts.
+ * back into this server and health checks are automated, so neither counts as use.
  */
 app.use(async (c, next) => {
-  const isAutomated = /\/api\/(jobs|health)(\/|$)/.test(c.req.path);
+  const isAutomated = /^\/api\/(jobs|health)(\/|$)/.test(c.req.path);
 
   if (isAutomated) {
+    jobsClient.notifyAutomatedRequest();
+
     return next();
   }
 

@@ -46,4 +46,11 @@ export class JobClient<T extends ReadonlyArray<JobDefinition> = []> {
   public notifyActivity() {
     this._provider.notifyActivity();
   }
+
+  /**
+   * Record that a health check or job callback was received.
+   */
+  public notifyAutomatedRequest() {
+    this._provider.notifyAutomatedRequest();
+  }
 }

@@ -107,15 +107,18 @@ export class LocalJobProvider extends BaseJobProvider {
     const tick = () => {
       const jitter = Math.floor(Math.random() * CRON_POLL_JITTER_MS);
 
-      this._cronPoller = setTimeout(() => {
+      const poller: NodeJS.Timeout = setTimeout(() => {
         void this.processCronTick()
           .then(async () => this.pauseIfIdle())
           .finally(() => {
-            if (!this._isPaused) {
+            // A request received while pausing has already started a new poller.
+            if (!this._isPaused && this._cronPoller === poller) {
               tick();
             }
           });
       }, CRON_POLL_INTERVAL_MS + jitter);
+
+      this._cronPoller = poller;
     };
 
     tick();
@@ -134,6 +137,16 @@ export class LocalJobProvider extends BaseJobProvider {
       this._isPaused = false;
       this._cronPoller = null;
       this.startCron();
+    }
+  }
+
+  /**
+   * Resume the poller, without counting as usage, when automated traffic is about
+   * to reopen the database connections. Nothing would release them otherwise.
+   */
+  public override notifyAutomatedRequest() {
+    if (this._isPaused) {
+      this.notifyActivity();
     }
   }
 
