@@ -148,6 +148,7 @@ RUN npx prisma generate --schema ./packages/prisma/schema.prisma --generator cli
 
 # Get the start script from docker/
 COPY --chown=nodejs:nodejs ./docker/start.sh /app/apps/remix/start.sh
+COPY --chown=nodejs:nodejs ./docker/front-door.mjs /app/apps/remix/front-door.mjs
 
 WORKDIR /app/apps/remix
 

@@ -201,6 +201,38 @@ describe('LocalJobProvider idle sleep', () => {
     expect(db.envelopeFindFirst.mock.calls.length).toBeGreaterThan(queriesWhenPaused);
   });
 
+  it('tells the front door when it is idle, and when it is not', async () => {
+    const send = vi.fn();
+    const originalSend = process.send;
+
+    process.send = send;
+
+    try {
+      const provider = await startProvider();
+
+      await vi.advanceTimersByTimeAsync(4 * MINUTE_MS);
+      expect(send).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(3 * MINUTE_MS);
+      expect(send.mock.calls).toEqual([[{ isIdle: true }]]);
+
+      provider.notifyActivity();
+      expect(send).toHaveBeenLastCalledWith({ isIdle: false });
+
+      // A request during the pause wins, so nothing may claim to be idle after it.
+      send.mockClear();
+      db.disconnect.mockImplementationOnce(async () => {
+        provider.notifyActivity();
+
+        return Promise.resolve();
+      });
+      await vi.advanceTimersByTimeAsync(7 * MINUTE_MS);
+      expect(send.mock.calls).toEqual([[{ isIdle: false }]]);
+    } finally {
+      process.send = originalSend;
+    }
+  });
+
   it('keeps a single poller when a request arrives while pausing', async () => {
     const provider = await startProvider();
 

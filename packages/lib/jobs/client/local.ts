@@ -135,6 +135,7 @@ export class LocalJobProvider extends BaseJobProvider {
 
     if (this._isPaused) {
       this._isPaused = false;
+      process.send?.({ isIdle: false });
       this._cronPoller = null;
       this.startCron();
     }
@@ -179,6 +180,11 @@ export class LocalJobProvider extends BaseJobProvider {
     await prisma.$disconnect().catch((error: unknown) => {
       console.error('[JOBS]: Failed to release database connections', error);
     });
+
+    // Tell `docker/front-door.mjs`, unless a request arrived while disconnecting.
+    if (this._isPaused) {
+      process.send?.({ isIdle: true });
+    }
   }
 
   private async processCronTick() {

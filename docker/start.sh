@@ -31,4 +31,9 @@ printf "🗄️  Running database migrations...\n"
 npx prisma migrate deploy --schema ../../packages/prisma/schema.prisma
 
 printf "🌟 Starting Documenso server...\n"
+if [ "$NEXT_PRIVATE_IDLE_SLEEP" = "true" ]; then
+    # Starts and stops the server itself, see the comment in that file.
+    HOSTNAME=0.0.0.0 exec node front-door.mjs
+fi
+
 HOSTNAME=0.0.0.0 node build/server/main.js
