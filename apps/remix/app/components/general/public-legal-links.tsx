@@ -9,6 +9,12 @@ import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react';
 import { Link } from 'react-router';
 
+/**
+ * The AGPL-3.0 license requires offering the source of this modified version to
+ * everyone who uses it over the network, including document recipients.
+ */
+export const SOURCE_CODE_URL = 'https://github.com/Kipnetic/documenso';
+
 export type PublicLegalLinksProps = {
   className?: string;
 };
@@ -77,6 +83,7 @@ const getPublicLegalLinks = () => {
     termsUrl ? { label: msg`Terms of Service`, href: termsUrl } : null,
     privacyUrl ? { label: msg`Privacy Policy`, href: privacyUrl } : null,
     imprintUrl ? { label: msg`Imprint`, href: imprintUrl } : null,
+    { label: msg`Source Code`, href: SOURCE_CODE_URL },
   ];
 
   return links.filter((link) => link !== null);
