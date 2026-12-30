@@ -16,6 +16,45 @@ vi.mock('@documenso/prisma', async (importOriginal) => ({
 }));
 
 const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+
+type Row = Record<string, unknown>;
+
+/**
+ * Applies the subset of Prisma's `where` syntax the idle check uses, so that the
+ * tests exercise which documents count as active and not just the plumbing.
+ * Throws on anything it does not know instead of silently matching.
+ */
+const matches = (row: Row, where: Row): boolean =>
+  Object.entries(where).every(([key, condition]) => {
+    if (key === 'OR' && Array.isArray(condition)) {
+      return condition.some((option: Row) => matches(row, option));
+    }
+
+    if (!(key in row)) {
+      throw new Error(`Test row has no "${key}"`);
+    }
+
+    const value = row[key];
+
+    if (condition === null || typeof condition !== 'object') {
+      return value === condition;
+    }
+
+    if ('gte' in condition && condition.gte instanceof Date) {
+      return value instanceof Date && value >= condition.gte;
+    }
+
+    throw new Error(`Unsupported condition on "${key}"`);
+  });
+
+const storeEnvelope = (envelope: Row) => {
+  const row = { id: 'envelope_1', type: 'DOCUMENT', deletedAt: null, completedAt: null, ...envelope };
+
+  db.envelopeFindFirst.mockImplementation(async ({ where }: { where: Row }) =>
+    Promise.resolve(matches(row, where) ? row : null),
+  );
+};
 
 const startProvider = async () => {
   vi.resetModules();
@@ -86,6 +125,42 @@ describe('LocalJobProvider idle sleep', () => {
 
     expect(db.disconnect).not.toHaveBeenCalled();
     expect(db.envelopeFindFirst.mock.calls.length).toBeGreaterThanOrEqual(3 * 60);
+  });
+
+  it('stays awake for as long as a document is waiting on a signature', async () => {
+    storeEnvelope({ status: 'PENDING' });
+
+    await startProvider();
+    await vi.advanceTimersByTimeAsync(48 * HOUR_MS);
+
+    expect(db.disconnect).not.toHaveBeenCalled();
+  });
+
+  it('stays awake for a day after a document is completed, then sleeps', async () => {
+    storeEnvelope({ status: 'COMPLETED', completedAt: new Date() });
+
+    await startProvider();
+    await vi.advanceTimersByTimeAsync(23 * HOUR_MS);
+
+    expect(db.disconnect).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(2 * HOUR_MS);
+
+    expect(db.disconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['a draft', { status: 'DRAFT' }],
+    ['a rejected document', { status: 'REJECTED' }],
+    ['a deleted document', { status: 'PENDING', deletedAt: new Date('2026-06-01T00:00:00Z') }],
+    ['a template', { status: 'PENDING', type: 'TEMPLATE' }],
+  ])('sleeps when all there is is %s', async (_, envelope) => {
+    storeEnvelope(envelope);
+
+    await startProvider();
+    await vi.advanceTimersByTimeAsync(7 * MINUTE_MS);
+
+    expect(db.disconnect).toHaveBeenCalledTimes(1);
   });
 
   it('stays awake while a background job is unfinished', async () => {
