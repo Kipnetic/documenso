@@ -69,6 +69,12 @@ export const IS_BILLING_ENABLED = () => env('NEXT_PUBLIC_FEATURE_BILLING_ENABLED
  */
 export const IS_DOCUMENSO_CLOUD = () => env('NEXT_PUBLIC_IS_DOCUMENSO_CLOUD') === 'true';
 
+/**
+ * The AGPL-3.0 license requires offering the source of this modified version to
+ * everyone who uses it over the network, including document recipients.
+ */
+export const SOURCE_CODE_URL = 'https://github.com/Kipnetic/documenso';
+
 export const API_V2_BETA_URL = '/api/v2-beta';
 export const API_V2_URL = '/api/v2';
 

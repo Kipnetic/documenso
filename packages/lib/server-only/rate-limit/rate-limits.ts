@@ -182,3 +182,17 @@ export const envelopeContentRateLimit = createRateLimit({
   max: 20,
   window: '1m',
 });
+
+// ---- AI connector ----
+
+export const aiConnectorRateLimit = createRateLimit({
+  action: 'api.ai-connector',
+  max: 300,
+  window: '1m',
+});
+
+export const aiConnectorAuthRateLimit = createRateLimit({
+  action: 'api.ai-connector-auth',
+  max: 60,
+  window: '1m',
+});

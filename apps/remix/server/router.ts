@@ -26,6 +26,8 @@ import { requestId } from 'hono/request-id';
 import type { Logger } from 'pino';
 
 import { aiRoute } from './api/ai/route';
+import { aiConnectorAuthRoute } from './api/ai-connector/oauth';
+import { aiConnectorRoute } from './api/ai-connector/route';
 import { downloadRoute } from './api/download/download';
 import { filesRoute } from './api/files/files';
 import { type AppContext, appContext } from './context';
@@ -149,6 +151,10 @@ app.route('/api/files', filesRoute);
 // AI route.
 app.use('/api/ai/*', aiRateLimitMiddleware);
 app.route('/api/ai', aiRoute);
+
+// Lets AI apps (Claude, ChatGPT, Codex, Grok) work with documents over MCP.
+app.route('/', aiConnectorAuthRoute);
+app.route('/mcp', aiConnectorRoute);
 
 // CSC OAuth routes (mounted from @documenso/ee).
 app.route('/api/csc', csc);

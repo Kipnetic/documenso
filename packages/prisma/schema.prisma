@@ -68,6 +68,7 @@ model User {
 
   verificationTokens VerificationToken[]
   apiTokens          ApiToken[]
+  aiConnections      AiConnection[]
   securityAuditLogs  UserSecurityAuditLog[]
   webhooks           Webhook[]
   siteSettings       SiteSettings[]
@@ -245,6 +246,26 @@ model ApiToken {
   user       User?             @relation(fields: [userId], references: [id], onDelete: Cascade)
   teamId     Int
   team       Team              @relation(fields: [teamId], references: [id], onDelete: Cascade)
+}
+
+model AiConnection {
+  id            String    @id @default(cuid())
+  name          String
+  clientIdHash  String
+  redirectUri   String
+  codeHash      String?   @unique
+  codeChallenge String?
+  codeExpiresAt DateTime?
+  tokenHash     String?   @unique
+  createdAt     DateTime  @default(now())
+  lastUsedAt    DateTime?
+  userId        Int
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  teamId        Int
+  team          Team      @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([teamId])
 }
 
 enum SubscriptionStatus {
@@ -1125,11 +1146,12 @@ model Team {
 
   profile TeamProfile?
 
-  envelopes  Envelope[]
-  folders    Folder[]
-  apiTokens  ApiToken[]
-  webhooks   Webhook[]
-  teamGroups TeamGroup[]
+  envelopes     Envelope[]
+  folders       Folder[]
+  apiTokens     ApiToken[]
+  aiConnections AiConnection[]
+  webhooks      Webhook[]
+  teamGroups    TeamGroup[]
 
   organisationId String
   organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)

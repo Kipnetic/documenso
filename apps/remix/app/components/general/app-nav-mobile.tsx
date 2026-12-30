@@ -1,6 +1,7 @@
 import { authClient } from '@documenso/auth/client';
 import { useOptionalCurrentOrganisation } from '@documenso/lib/client-only/providers/organisation';
 import { useSession } from '@documenso/lib/client-only/providers/session';
+import { formatPath, SOURCE_CODE_URL } from '@documenso/lib/constants/app';
 import { canAccessOrganisationAnalytics, formatOrganisationAnalyticsPath } from '@documenso/lib/utils/organisations';
 import { canExecuteTeamAction, formatAnalyticsPath } from '@documenso/lib/utils/teams';
 import { trpc } from '@documenso/trpc/react';
@@ -12,7 +13,6 @@ import { useMemo } from 'react';
 import { Link } from 'react-router';
 
 import { BrandingLogo } from '~/components/general/branding-logo';
-import { SOURCE_CODE_URL } from '~/components/general/public-legal-links';
 import { useOptionalCurrentTeam } from '~/providers/team';
 
 export type AppNavMobileProps = {
@@ -123,6 +123,12 @@ export const AppNavMobile = ({ isMenuOpen, onMenuOpenChange }: AppNavMobileProps
           <div className="w-fit">
             <ThemeSwitcher />
           </div>
+
+          <p className="text-muted-foreground text-sm">
+            <a href={formatPath('/ai-apps')} className="hover:underline">
+              <Trans>AI apps</Trans>
+            </a>
+          </p>
 
           <p className="text-muted-foreground text-sm">
             <a href={SOURCE_CODE_URL} target="_blank" rel="noopener noreferrer" className="hover:underline">

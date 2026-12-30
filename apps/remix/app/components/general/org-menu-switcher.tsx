@@ -1,7 +1,7 @@
 import { authClient } from '@documenso/auth/client';
 import { useOptionalCurrentOrganisation } from '@documenso/lib/client-only/providers/organisation';
 import { useSession } from '@documenso/lib/client-only/providers/session';
-import { IS_BILLING_ENABLED } from '@documenso/lib/constants/app';
+import { formatPath, IS_BILLING_ENABLED, SOURCE_CODE_URL } from '@documenso/lib/constants/app';
 import { EXTENDED_ORGANISATION_MEMBER_ROLE_MAP } from '@documenso/lib/constants/organisations-translations';
 import { EXTENDED_TEAM_MEMBER_ROLE_MAP } from '@documenso/lib/constants/teams-translations';
 import { formatAvatarUrl } from '@documenso/lib/utils/avatars';
@@ -30,7 +30,6 @@ import { Trans } from '@lingui/react/macro';
 import { Building2Icon, ChevronsUpDown, Plus, Settings2Icon, SettingsIcon, UsersIcon } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router';
-import { SOURCE_CODE_URL } from '~/components/general/public-legal-links';
 
 import { useOptionalCurrentTeam } from '~/providers/team';
 
@@ -338,6 +337,12 @@ export const OrgMenuSwitcher = () => {
                   </Link>
                 </DropdownMenuItem>
               )}
+
+              <DropdownMenuItem className="px-4 py-2 text-muted-foreground" asChild>
+                <a href={formatPath('/ai-apps')}>
+                  <Trans>AI apps</Trans>
+                </a>
+              </DropdownMenuItem>
 
               <DropdownMenuItem className="px-4 py-2 text-muted-foreground" asChild>
                 <Link to={SOURCE_CODE_URL} target="_blank" rel="noopener noreferrer">

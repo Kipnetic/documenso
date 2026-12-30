@@ -2,18 +2,13 @@ import {
   NEXT_PUBLIC_IMPRINT_URL,
   NEXT_PUBLIC_PRIVACY_POLICY_URL,
   NEXT_PUBLIC_TERMS_OF_SERVICE_URL,
+  SOURCE_CODE_URL,
 } from '@documenso/lib/constants/app';
 import { cn } from '@documenso/ui/lib/utils';
 import { DropdownMenuItem, DropdownMenuSeparator } from '@documenso/ui/primitives/dropdown-menu';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react';
 import { Link } from 'react-router';
-
-/**
- * The AGPL-3.0 license requires offering the source of this modified version to
- * everyone who uses it over the network, including document recipients.
- */
-export const SOURCE_CODE_URL = 'https://github.com/Kipnetic/documenso';
 
 export type PublicLegalLinksProps = {
   className?: string;
